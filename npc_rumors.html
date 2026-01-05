@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>NPC Rumour Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      margin-top: 0;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    select {
+      padding: 6px;
+      margin-bottom: 10px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #eee;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 6px;
+      text-align: center;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #f5f5f5;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .tab-btn.active {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      font-weight: bold;
+    }
+    .subsection-title {
+      margin-top: 10px;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .quest-box {
+      border-radius: 4px;
+      padding: 6px 8px 8px;
+      margin-bottom: 10px;
+      border: 1px solid transparent;
+    }
+    .quest-box-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .quest-box-meta {
+      font-size: 0.7rem;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    .quest-box select {
+      margin-bottom: 0;
+      width: 100%;
+    }
+    .alliance-yva {
+      background: #ecfdf3;
+      border-color: #bbf7d0;
+    }
+    .alliance-thayne {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+    .alliance-none {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .quest-box.complete {
+      background: #fef9c3 !important;
+      border-color: #facc15 !important;
+    }
+    .footer {
+      margin-top: 15px;
+      font-size: 0.875rem;
+      color: #666;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    #partyCounter {
+      background: #fef9c3;
+      border: 1px solid #f97316;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+    #prereqWarning {
+      background: #000;
+      color: #fff;
+      padding: 6px 8px;
+      margin: 6px 0 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      display: none;
+    }
+    .right-tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+    .right-tab-btn {
+      padding: 6px 10px;
+      background: #f5f5f5;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .right-tab-btn.active {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      font-weight: 600;
+    }
+    .hidden {
+      display: none;
+    }
+    .npc-detail-block {
+      margin-bottom: 10px;
+    }
+    .npc-detail-label {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .header-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>NPC Rumour Tracker</h1>
+  <div class="layout">
+    <!-- LEFT: controls -->
+    <div class="panel">
+      <label for="activeRumour">Active Rumour</label>
+      <select id="activeRumour"></select>
+
+      <div class="tabs">
+        <div class="tab-btn active" data-act="1">Act 1</div>
+        <div class="tab-btn" data-act="2">Act 2</div>
+      </div>
+
+      <div id="mainQuestsSection"></div>
+
+      <h3>Rumour Status</h3>
+      <div id="rumourStatusList"></div>
+
+      <div class="footer">
+        Change a status to update the list on the right.
+      </div>
+    </div>
+
+    <!-- RIGHT: main display -->
+    <div class="panel">
+      <div class="header-row">
+        <h3 id="npcTitle">All NPCs</h3>
+        <div id="partyCounter">Party Opinion: 0</div>
+      </div>
+
+      <div class="right-tabs">
+        <div class="right-tab-btn active" data-view="rumoursView">Rumours</div>
+        <div class="right-tab-btn" data-view="npcDetailView">NPC Detail</div>
+        <div class="right-tab-btn" data-view="locationsView">Locations</div>
+      </div>
+
+      <!-- Rumours view -->
+      <div id="rumoursView">
+        <div id="prereqWarning">Warning! Prerequisite not met</div>
+        <table id="npcTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Allegiance</th>
+              <th>Relationships</th>
+              <th>Opinion of Party</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="npcCount"></p>
+      </div>
+
+      <!-- NPC Detail view -->
+      <div id="npcDetailView" class="hidden">
+        <label for="npcSelect">Select NPC</label>
+        <select id="npcSelect"></select>
+        <div id="npcDetailContent"></div>
+      </div>
+
+      <!-- Locations view -->
+      <div id="locationsView" class="hidden">
+        <label for="locationSelect">Select Location</label>
+        <select id="locationSelect"></select>
+        <table id="locationTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Allegiance</th>
+              <th>Relationships</th>
+              <th>Opinion</th>
+              <th>Rumours Aware Of</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="locationCount"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- NPC DATA WITH CORRECTED LOCATIONS ---------------------
+    const npcs = [
+      {
+        Name: "Garrin",
+        Role: "Herbalist",
+        Allegiance: "Yva",
+        Relationships: "Supplier for Yva, friendly with villagers",
+        RumourAwareness: "The Bone Keeps Singing, The Clock Still Ticks, Garrin’s Garden, The Dream of Roots",
+        Opinion: "Neutral",
+        Location: "Pub, Herbalist, Yva's Cottage,"
+      },
+      {
+        Name: "Mother Aelis",
+        Role: "Grieving Mother",
+        Allegiance: "Thayne",
+        Relationships: "Often at monastery, close to Abbot Thayne",
+        RumourAwareness: "A Candle for the Gone, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Hopeful",
+        Location: "Monastery, Graveyard, Riverside"
+      },
+      {
+        Name: "Eren",
+        Role: "Watchmaker",
+        Allegiance: "Yva",
+        Relationships: "Client of Yva, isolated",
+        RumourAwareness: "The Clock Still Ticks, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Trusting",
+        Location: "Blacksmith, Watchmakers, Pub, Riverside, Yva's Cottage"
+      },
+      {
+        Name: "Monk Callan",
+        Role: "Junior Monk",
+        Allegiance: "Thayne",
+        Relationships: "Devoted to Thayne, suspicious of outsiders",
+        RumourAwareness: "The Wound That Grows, The Lantern in the Water, The Dream of Roots",
+        Opinion: "Wary",
+        Location: "Monastery, Graveyard, Riverside"
+      },
+      {
+        Name: "Sister Brin",
+        Role: "Priestess of a Minor Deity",
+        Allegiance: "Neutral",
+        Relationships: "Outsider, spiritual sensitive",
+        RumourAwareness: "The Child Beneath the Roots, Garrin’s Garden, Ashes for the Bloom, The Dream of Roots",
+        Opinion: "Curious",
+        Location: "Woods, Riverside, Beach, Pub"
+      },
+      {
+        Name: "Tallo",
+        Role: "Tavern Keeper",
+        Allegiance: "Neutral",
+        Relationships: "Knows everyone, hears everything",
+        RumourAwareness: "All",
+        Opinion: "Pragmatic",
+        Location: "Pub"
+      },
+      {
+        Name: "Gita",
+        Role: "Orphan Caretaker",
+        Allegiance: "Thayne",
+        Relationships: "Protective of children, deeply faithful",
+        RumourAwareness: "A Candle for the Gone, The Child Beneath the Roots, Garrin’s Garden, The Dream of Roots",
+        Opinion: "Guarded",
+        Location: "Monastery, Orphanage, Graveyard"
+      },
+      {
+        Name: "Rek",
+        Role: "Fisherman",
+        Allegiance: "Yva",
+        Relationships: "Smuggler contact, silent type",
+        RumourAwareness: "The Bone Keeps Singing, The Lantern in the Water, Chains in the Well, The Dream of Roots",
+        Opinion: "Reserved",
+        Location: "Beach, Riverside, Pub,"
+      },
+      {
+        Name: "Tessan",
+        Role: "Woodsman",
+        Allegiance: "Neutral",
+        Relationships: "Garrin's friend, former soldier",
+        RumourAwareness: "The Wound That Grows, Garrin’s Garden, The Whispering Cradle, The Bird With Two Voices, The Dream of Roots",
+        Opinion: "Skeptical",
+        Location: "Woods, Blacksmith,"
+      },
+      {
+        Name: "Abbot Thayne",
+        Role: "Monastery Leader",
+        Allegiance: "Thayne",
+        Relationships: "Monastic leader, spiritual anchor",
+        RumourAwareness: "A Candle for the Gone, The Wound That Grows, Garrin’s Garden, The Dream of Roots",
+        Opinion: "Measured",
+        Location: "Monastery, Graveyard, Riverside, Woods"
+      },
+      {
+        Name: "Auntie Yva",
+        Role: "Necromancer",
+        Allegiance: "Yva",
+        Relationships: "Cult leader, grieving mother",
+        RumourAwareness: "The Clock Still Ticks, The Bone Keeps Singing, The Child Beneath the Roots, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Interested",
+        Location: "Yva's Cottage, Herbalist, Graveyard"
+      },
+      {
+        Name: "Vellis",
+        Role: "Cemetery Keeper",
+        Allegiance: "Thayne",
+        Relationships: "Caretaker of graves, quiet and loyal to monastery",
+        RumourAwareness: "A Candle for the Gone, The Child Beneath the Roots, The Whispering Cradle, Ashes for the Bloom, The Dream of Roots",
+        Opinion: "Respectful",
+        Location: "Graveyard, pub,"
+      },
+      {
+        Name: "Toma",
+        Role: "Grain Miller",
+        Allegiance: "Yva",
+        Relationships: "Sells supplies to Garrin, skeptical of monks",
+        RumourAwareness: "The Bone Keeps Singing, The Clock Still Ticks, Garrin’s Garden, The Bird With Two Voices, The Dream of Roots",
+        Opinion: "Friendly",
+        Location: "Millers, Pub, Riverside, Blacksmith"
+      },
+      {
+        Name: "Halden",
+        Role: "Retired Soldier",
+        Allegiance: "Neutral",
+        Relationships: "Talks to Tessan, distrusts magic",
+        RumourAwareness: "The Wound That Grows, The Lantern in the Water, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Suspicious",
+        Location: "Pub, Watchmakers, herbalist"
+      },
+      {
+        Name: "Lysa",
+        Role: "Midwife",
+        Allegiance: "Yva",
+        Relationships: "Helped Yva long ago, speaks gently of her",
+        RumourAwareness: "The Bone Keeps Singing, The Whispering Cradle, The Bird With Two Voices, The Dream of Roots",
+        Opinion: "Sympathetic",
+        Location: "Herbalist, Pub,"
+      },
+      {
+        Name: "Jeren",
+        Role: "Woodcarver",
+        Allegiance: "Neutral",
+        Relationships: "Provides tokens for monastery and charms for Yva",
+        RumourAwareness: "The Child Beneath the Roots, Ashes for the Bloom, Chains in the Well, The Dream of Roots",
+        Opinion: "Torn",
+        Location: "Woods, Monastery, pub, herbalist"
+      },
+      {
+        Name: "Pater",
+        Role: "Old Drunk",
+        Allegiance: "Neutral",
+        Relationships: "Lives in the tavern, hears things he shouldn’t",
+        RumourAwareness: "All",
+        Opinion: "Unpredictable",
+        Location: "Pub"
+      },
+      {
+        Name: "Nalia",
+        Role: "Schoolteacher",
+        Allegiance: "Thayne",
+        Relationships: "Teaches orphans supported by the monastery",
+        RumourAwareness: "A Candle for the Gone, The Wound That Grows, The Lantern in the Water, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Appreciative",
+        Location: "Monastery, Orphanage"
+      },
+      {
+        Name: "Mira",
+        Role: "Wanderer",
+        Allegiance: "Yva",
+        Relationships: "Sleeps near the woods, speaks in riddles",
+        RumourAwareness: "The Bone Keeps Singing, The Clock Still Ticks, The Whispering Cradle, The Dream of Roots",
+        Opinion: "Eerie",
+        Location: "Woods, Riverside, Beach, Yva's Cottage."
+      },
+      {
+        Name: "Brusk",
+        Role: "Blacksmith",
+        Allegiance: "Neutral",
+        Relationships: "Provides tools to monastery and smuggler types",
+        RumourAwareness: "The Wound That Grows, The Child Beneath the Roots, Chains in the Well, The Dream of Roots",
+        Opinion: "Respectful",
+        Location: "Blacksmith, Watchmakers, pub, beach"
+      },
+      {
+        Name: "Orla",
+        Role: "Ferrywoman",
+        Allegiance: "Neutral",
+        Relationships: "Knows river routes, sometimes ferries Yva’s followers",
+        RumourAwareness: "The Clock Still Ticks, The Lantern in the Water, The Whispering Cradle, Chains in the Well, The Dream of Roots",
+        Opinion: "Observant",
+        Location: "Riverside, beach, pub"
+      },
+    ];
+
+    // --- QUEST / RUMOUR DATA (unchanged) ----------------
+    const quests = [
+      { name: "The Bone Keeps Singing", alliance: "Yva", prereq: "None", act: 1, mainOrSide: "Side", effect: -1 },
+      { name: "The Clock Still Ticks", alliance: "Yva", prereq: "None", act: 1, mainOrSide: "Side", effect: -1 },
+      { name: "A Candle for the Gone", alliance: "Thayne", prereq: "None", act: 1, mainOrSide: "Side", effect: +1 },
+      { name: "The Wound That Grows", alliance: "Thayne", prereq: "None", act: 1, mainOrSide: "Side", effect: +1 },
+      { name: "The Child Beneath the Roots", alliance: "None", prereq: "None", act: 1, mainOrSide: "Side", effect: 0 },
+      { name: "The Lantern in the Water", alliance: "Thayne", prereq: "", act: 2, mainOrSide: "Side", effect: +2 },
+      { name: "Garrin’s Garden", alliance: "Yva", prereq: "", act: 2, mainOrSide: "Side", effect: -2 },
+      { name: "The Whispering Cradle", alliance: "Yva", prereq: "The Bone Keeps Singing", act: 2, mainOrSide: "Side", effect: -3 },
+      { name: "Ashes for the Bloom", alliance: "Thayne", prereq: "Burn The Flower", act: 2, mainOrSide: "Side", effect: -3 },
+      { name: "The Bird With Two Voices", alliance: "None", prereq: "", act: 2, mainOrSide: "Side", effect: 0 },
+      { name: "Chains in the Well", alliance: "Yva", prereq: "The Clock Still Ticks", act: 2, mainOrSide: "Side", effect: +3 },
+      { name: "The Dream of Roots", alliance: "Thayne", prereq: "A Candle for the Gone", act: 2, mainOrSide: "Side", effect: +3 },
+      { name: "The Branch That Would Not Burn", alliance: "None", prereq: "", act: 1, mainOrSide: "Main", effect: 0 },
+      { name: "Burn The Flower", alliance: "Thayne", prereq: "", act: 1, mainOrSide: "Main", effect: +10 },
+      { name: "Take The Flower", alliance: "Yva", prereq: "", act: 1, mainOrSide: "Main", effect: -10 },
+    ];
+
+    const ALL_RUMOURS = quests.map(q => q.name);
+
+    let rumourStatus = {};
+    ALL_RUMOURS.forEach(r => {
+      rumourStatus[r] = "Not Discovered";
+    });
+
+    const saved = localStorage.getItem("rumourStatus_v3");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      for (const key of Object.keys(parsed)) {
+        rumourStatus[key] = parsed[key];
+      }
+    }
+
+    const activeRumourSelect = document.getElementById("activeRumour");
+    const rumourStatusList = document.getElementById("rumourStatusList");
+    const npcTitle = document.getElementById("npcTitle");
+    const npcTableBody = document.querySelector("#npcTable tbody");
+    const npcCount = document.getElementById("npcCount");
+    const mainQuestsSection = document.getElementById("mainQuestsSection");
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    const partyCounter = document.getElementById("partyCounter");
+    const prereqWarning = document.getElementById("prereqWarning");
+    const rumoursView = document.getElementById("rumoursView");
+    const npcDetailView = document.getElementById("npcDetailView");
+    const locationsView = document.getElementById("locationsView");
+    const rightTabButtons = document.querySelectorAll(".right-tab-btn");
+    const npcSelect = document.getElementById("npcSelect");
+    const npcDetailContent = document.getElementById("npcDetailContent");
+    const locationSelect = document.getElementById("locationSelect");
+    const locationTableBody = document.querySelector("#locationTable tbody");
+    const locationCount = document.getElementById("locationCount");
+
+    let currentAct = 1;
+
+    function computePartyOpinion() {
+      let total = 0;
+      quests.forEach(q => {
+        if (rumourStatus[q.name] === "Complete") {
+          total += q.effect;
+        }
+      });
+      return total;
+    }
+    function updatePartyOpinionDisplay() {
+      partyCounter.textContent = `Party Opinion: ${computePartyOpinion()}`;
+    }
+
+    function getAllianceClass(alliance) {
+      if (!alliance || alliance.toLowerCase() === "none") return "alliance-none";
+      if (alliance.toLowerCase() === "yva") return "alliance-yva";
+      if (alliance.toLowerCase() === "thayne") return "alliance-thayne";
+      return "alliance-none";
+    }
+
+    function renderActiveRumourDropdown() {
+      activeRumourSelect.innerHTML = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "(None)";
+      activeRumourSelect.appendChild(noneOpt);
+
+      ALL_RUMOURS.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r;
+        opt.textContent = `${r} (${rumourStatus[r] || "Not Discovered"})`;
+        activeRumourSelect.appendChild(opt);
+      });
+    }
+
+    function renderMainQuests(act) {
+      mainQuestsSection.innerHTML = "";
+      const mains = quests.filter(q => q.act === act && q.mainOrSide.toLowerCase() === "main");
+      const title = document.createElement("div");
+      title.className = "subsection-title";
+      title.textContent = `Main Quests (Act ${act})`;
+      mainQuestsSection.appendChild(title);
+
+      if (mains.length === 0) {
+        const p = document.createElement("p");
+        p.textContent = "No main quests in this act.";
+        p.style.fontSize = "0.85rem";
+        mainQuestsSection.appendChild(p);
+        return;
+      }
+
+      mains.forEach(m => {
+        const box = document.createElement("div");
+        const allianceClass = getAllianceClass(m.alliance);
+        box.className = `quest-box ${allianceClass}`;
+        if (rumourStatus[m.name] === "Complete") {
+          box.classList.add("complete");
+        }
+        const selectId = `main-select-${m.name.replace(/\s+/g, "_")}`;
+        box.innerHTML = `
+          <div class="quest-box-title">${m.name}</div>
+          <div class="quest-box-meta">
+            Alliance: ${m.alliance || "None"} • Prereq: ${m.prereq || "None"} • Effect: ${m.effect}
+          </div>
+          <select id="${selectId}">
+            <option value="Not Discovered">Not Discovered</option>
+            <option value="Aware">Aware</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Complete">Complete</option>
+          </select>
+        `;
+        mainQuestsSection.appendChild(box);
+
+        const selectEl = box.querySelector("select");
+        selectEl.value = rumourStatus[m.name] || "Not Discovered";
+        selectEl.addEventListener("change", () => {
+          rumourStatus[m.name] = selectEl.value;
+          localStorage.setItem("rumourStatus_v3", JSON.stringify(rumourStatus));
+          renderActiveRumourDropdown();
+          updatePartyOpinionDisplay();
+          renderMainQuests(currentAct);
+          renderRumourStatusList(currentAct);
+          renderPrereqWarning(activeRumourSelect.value);
+        });
+      });
+    }
+
+    function renderRumourStatusList(act) {
+      rumourStatusList.innerHTML = "";
+      const actQuests = quests.filter(q => q.act === act);
+      actQuests.forEach(q => {
+        const box = document.createElement("div");
+        const allianceClass = getAllianceClass(q.alliance);
+        box.className = `quest-box ${allianceClass}`;
+        if (rumourStatus[q.name] === "Complete") {
+          box.classList.add("complete");
+        }
+        const selectId = `side-select-${q.name.replace(/\s+/g, "_")}`;
+        box.innerHTML = `
+          <div class="quest-box-title">${q.name}</div>
+          <div class="quest-box-meta">
+            Alliance: ${q.alliance || "None"} • Prereq: ${q.prereq && q.prereq.trim() !== "" ? q.prereq : "None"} • Effect: ${q.effect}
+          </div>
+          <select id="${selectId}">
+            <option value="Not Discovered">Not Discovered</option>
+            <option value="Aware">Aware</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Complete">Complete</option>
+          </select>
+        `;
+        rumourStatusList.appendChild(box);
+
+        const selectEl = box.querySelector("select");
+        selectEl.value = rumourStatus[q.name] || "Not Discovered";
+        selectEl.addEventListener("change", () => {
+          rumourStatus[q.name] = selectEl.value;
+          localStorage.setItem("rumourStatus_v3", JSON.stringify(rumourStatus));
+          renderActiveRumourDropdown();
+          updatePartyOpinionDisplay();
+          renderRumourStatusList(currentAct);
+          renderMainQuests(currentAct);
+          renderPrereqWarning(activeRumourSelect.value);
+        });
+      });
+    }
+
+    function npcKnowsRumour(npc, rumour) {
+      const aware = npc.RumourAwareness.trim().toLowerCase();
+      if (aware === "all") return true;
+      const bits = npc.RumourAwareness.split(",").map(s => s.trim());
+      return bits.includes(rumour);
+    }
+
+    function renderNPCsForRumour(rumour) {
+      npcTableBody.innerHTML = "";
+      let matches;
+
+      if (!rumour) {
+        npcTitle.textContent = "All NPCs";
+        matches = npcs;
+      } else {
+        npcTitle.textContent = `NPCs aware of: ${rumour}`;
+        matches = npcs.filter(npc => npcKnowsRumour(npc, rumour));
+      }
+
+      matches.forEach(npc => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${npc.Name}</td>
+          <td>${npc.Role}</td>
+          <td>${npc.Allegiance}</td>
+          <td>${npc.Relationships}</td>
+          <td>${npc.Opinion}</td>
+        `;
+        npcTableBody.appendChild(tr);
+      });
+
+      npcCount.textContent = `Total: ${matches.length} NPC(s)`;
+    }
+
+    function renderPrereqWarning(rumourName) {
+      if (!rumourName) {
+        prereqWarning.style.display = "none";
+        return;
+      }
+      const q = quests.find(q => q.name === rumourName);
+      if (!q) {
+        prereqWarning.style.display = "none";
+        return;
+      }
+      const prereq = (q.prereq || "").trim();
+      if (!prereq || prereq.toLowerCase() === "none") {
+        prereqWarning.style.display = "none";
+        return;
+      }
+      const prereqStatus = rumourStatus[prereq];
+      if (prereqStatus !== "Complete") {
+        prereqWarning.style.display = "block";
+      } else {
+        prereqWarning.style.display = "none";
+      }
+    }
+
+    // --- NPC DETAIL VIEW --------------------------------------
+    function renderNpcSelect() {
+      npcSelect.innerHTML = "";
+      npcs.forEach(npc => {
+        const opt = document.createElement("option");
+        opt.value = npc.Name;
+        opt.textContent = npc.Name;
+        npcSelect.appendChild(opt);
+      });
+    }
+
+    function renderNpcDetail(name) {
+      const npc = npcs.find(n => n.Name === name);
+      if (!npc) {
+        npcDetailContent.innerHTML = "<p>No NPC selected.</p>";
+        return;
+      }
+      npcDetailContent.innerHTML = `
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Name</div>
+          <div>${npc.Name}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Role</div>
+          <div>${npc.Role}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Allegiance</div>
+          <div>${npc.Allegiance}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Relationships</div>
+          <div>${npc.Relationships}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Opinion of Party</div>
+          <div>${npc.Opinion}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Rumour Awareness</div>
+          <div>${npc.RumourAwareness}</div>
+        </div>
+        <div class="npc-detail-block">
+          <div class="npc-detail-label">Locations</div>
+          <div>${npc.Location || "Unknown"}</div>
+        </div>
+      `;
+    }
+
+    // --- LOCATIONS VIEW ---------------------------------------
+    function normaliseLocationName(raw) {
+      if (!raw) return "";
+      let s = raw.trim().replace(/[.,]$/g, "");
+      const lower = s.toLowerCase();
+      if (lower === "pub") return "Pub";
+      if (lower === "herbalist") return "Herbalist";
+      if (lower === "blacksmith") return "Blacksmith";
+      if (lower === "watchmakers") return "Watchmakers";
+      if (lower === "monastery") return "Monastery";
+      if (lower === "graveyard") return "Graveyard";
+      if (lower === "riverside") return "Riverside";
+      if (lower === "beach") return "Beach";
+      if (lower === "woods") return "Woods";
+      if (lower === "orphanage") return "Orphanage";
+      if (lower === "millers") return "Millers";
+      return s;
+    }
+
+    function getAllLocations() {
+      const set = new Set();
+      npcs.forEach(npc => {
+        if (!npc.Location) return;
+        npc.Location.split(",").forEach(loc => {
+          const clean = normaliseLocationName(loc);
+          if (clean) set.add(clean);
+        });
+      });
+      return Array.from(set).sort();
+    }
+
+    function renderLocationSelect() {
+      const locations = getAllLocations();
+      locationSelect.innerHTML = "";
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "(Select a location)";
+      locationSelect.appendChild(opt);
+
+      locations.forEach(loc => {
+        const o = document.createElement("option");
+        o.value = loc;
+        o.textContent = loc;
+        locationSelect.appendChild(o);
+      });
+    }
+
+    function renderLocationTable(locationName) {
+      locationTableBody.innerHTML = "";
+      if (!locationName) {
+        locationCount.textContent = "Total: 0";
+        return;
+      }
+      const matches = npcs.filter(npc => {
+        if (!npc.Location) return false;
+        return npc.Location.split(",").some(l => normaliseLocationName(l) === locationName);
+      });
+
+      matches.forEach(npc => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${npc.Name}</td>
+          <td>${npc.Role}</td>
+          <td>${npc.Allegiance}</td>
+          <td>${npc.Relationships}</td>
+          <td>${npc.Opinion}</td>
+          <td>${npc.RumourAwareness}</td>
+        `;
+        locationTableBody.appendChild(tr);
+      });
+
+      locationCount.textContent = `Total: ${matches.length} NPC(s)`;
+    }
+
+    // --- INIT -------------------------------------------------
+    renderActiveRumourDropdown();
+    renderMainQuests(currentAct);
+    renderRumourStatusList(currentAct);
+    renderNPCsForRumour("");
+    updatePartyOpinionDisplay();
+    renderPrereqWarning("");
+
+    renderNpcSelect();
+    renderNpcDetail(npcs[0].Name);
+
+    renderLocationSelect();
+    renderLocationTable("");
+
+    activeRumourSelect.value = "";
+    activeRumourSelect.addEventListener("change", () => {
+      const selected = activeRumourSelect.value;
+      renderNPCsForRumour(selected);
+      renderPrereqWarning(selected);
+    });
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        tabButtons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentAct = Number(btn.dataset.act);
+        renderMainQuests(currentAct);
+        renderRumourStatusList(currentAct);
+        renderPrereqWarning(activeRumourSelect.value);
+      });
+    });
+
+    rightTabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        rightTabButtons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const view = btn.dataset.view;
+        rumoursView.classList.add("hidden");
+        npcDetailView.classList.add("hidden");
+        locationsView.classList.add("hidden");
+        if (view === "rumoursView") {
+          rumoursView.classList.remove("hidden");
+        } else if (view === "npcDetailView") {
+          npcDetailView.classList.remove("hidden");
+        } else if (view === "locationsView") {
+          locationsView.classList.remove("hidden");
+        }
+      });
+    });
+
+    npcSelect.addEventListener("change", () => {
+      renderNpcDetail(npcSelect.value);
+    });
+
+    locationSelect.addEventListener("change", () => {
+      renderLocationTable(locationSelect.value);
+    });
+  </script>
+</body>
+</html>
